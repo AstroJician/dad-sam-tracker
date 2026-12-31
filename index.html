@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit Tracker: Dad &amp; Sam</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --dad-color: #2563eb;
+      --sam-color: #16a34a;
+      --unmet-color: #dc2626;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    /* Strict color rules with no glowing red effects */
+    .target-unmet { color: #dc2626; }
+    .target-dad-met { color: #2563eb; }
+    .target-sam-met { color: #16a34a; }
+
+    /* Continuous progress bar track & smooth fill transitions */
+    .progress-track {
+      height: 8px;
+      width: 100%;
+      background-color: #e2e8f0;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 220ms ease, background-color 220ms ease;
+    }
+
+    /* Custom subtle scrollbars */
+    .thin-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+
+    /* Winner dance animations (no glowing red effects) */
+    @keyframes mascotDance {
+      0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+      20% { transform: translateY(-9px) rotate(-7deg) scale(1.04); }
+      45% { transform: translateY(0) rotate(6deg) scale(0.98); }
+      70% { transform: translateY(-11px) rotate(-5deg) scale(1.05); }
+      85% { transform: translateY(-2px) rotate(4deg) scale(1.01); }
+    }
+    @keyframes flipperWave {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(18deg); }
+    }
+    .dance-active .mascot-body {
+      animation: mascotDance 1.15s ease-in-out infinite;
+      transform-origin: 50% 75%;
+    }
+    .dance-active .mascot-flipper {
+      animation: flipperWave 0.58s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: left center;
+    }
+    .sticker-pop {
+      animation: mascotDance 0.6s ease-out 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Header, Room Bar, Active As Switcher & Date Controls -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-sm tracking-tight">
+            D&amp;S
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">
+              Unit Tracker: Dad &amp; Sam
+            </h1>
+            <p class="text-xs text-slate-500">
+              Real-time shared daily targets, wellness check-ins, sticker calendar, and history
+            </p>
+          </div>
+        </div>
+
+        <!-- Active As Switcher + View Tabs -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="Active user role">
+            <span class="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Active As</span>
+            <button data-role="both" type="button" class="role-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+              View Both
+            </button>
+            <button data-role="dad" type="button" class="role-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-blue-700 transition">
+              Dad
+            </button>
+            <button data-role="sam" type="button" class="role-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-emerald-700 transition">
+              Sam
+            </button>
+          </div>
+
+          <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" aria-label="Main views">
+            <button id="tabDaily" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+              Daily Tracker
+            </button>
+            <button id="tabHistory" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+              Progress &amp; History
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Shared Room / Sync Code & Date Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="roomCodeInput" class="text-xs font-semibold text-slate-600 uppercase tracking-wider">
+            Room Code
+          </label>
+          <input
+            id="roomCodeInput"
+            type="text"
+            value="DAD-SAM-UNIT"
+            maxlength="32"
+            class="px-2.5 py-1.5 text-sm font-mono bg-slate-50 border border-slate-300 rounded-lg w-36 sm:w-44 focus:outline-none focus:ring-2 focus:ring-slate-400"
+            placeholder="ROOM-CODE"
+          />
+          <button
+            id="connectRoomBtn"
+            type="button"
+            class="px-3 py-1.5 text-xs sm:text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 active:scale-[0.99] transition"
+          >
+            Join / Sync Room
+          </button>
+          <button
+            id="copyRoomBtn"
+            type="button"
+            class="px-2.5 py-1.5 text-xs font-medium bg-white text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 transition"
+          >
+            Copy Code
+          </button>
+          <span
+            id="syncStatusBadge"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200"
+          >
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            Local Mode
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="prevDayBtn" type="button" class="px-2.5 py-1.5 text-sm font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50" title="Previous day">
+            &larr;
+          </button>
+          <input
+            id="datePicker"
+            type="date"
+            class="px-2.5 py-1.5 text-sm font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400"
+          />
+          <button id="nextDayBtn" type="button" class="px-2.5 py-1.5 text-sm font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50" title="Next day">
+            &rarr;
+          </button>
+          <button id="todayBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-200">
+            Today
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Inline Notification Banner (no alert/confirm) -->
+  <div id="statusBanner" class="hidden max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3">
+    <div id="statusBannerInner" class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-sm border bg-slate-900 text-white border-slate-800">
+      <span id="statusBannerText"></span>
+      <button id="dismissBannerBtn" type="button" class="text-xs font-semibold opacity-80 hover:opacity-100">Close</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-6">
+    <!-- DAILY TRACKER VIEW -->
+    <section id="dailyView" class="space-y-6">
+      <!-- Top Shared Monthly Sticker Calendar & Winner Dance Stage -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Monthly Sticker Calendar</h2>
+            <p class="text-xs text-slate-500">
+              Earn a sticker on a day only when all 4 criteria are met: Sleep 7.5–8.0h, Weight &gt; 0, Activity logged, and 100% of Macros &amp; Micros met.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="prevMonthBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg hover:bg-slate-50">
+              &larr; Prev Month
+            </button>
+            <span id="calendarMonthLabel" class="text-sm font-bold text-slate-800 min-w-[125px] text-center"></span>
+            <button id="nextMonthBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg hover:bg-slate-50">
+              Next Month &rarr;
+            </button>
+            <button id="previewDanceBtn" type="button" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition">
+              Preview Dance
+            </button>
+          </div>
+        </div>
+
+        <!-- Monthly Leaderboard & Winner Dance Stage -->
+        <div id="winnerStage" class="rounded-2xl border border-slate-200 bg-slate-50 p-4 flex flex-col lg:flex-row items-center justify-between gap-4">
+          <div class="space-y-1.5 text-center lg:text-left">
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700">
+              <span id="winnerStatusBadge">Monthly Standings</span>
+            </div>
+            <h3 id="winnerHeadline" class="text-lg font-bold text-slate-900">Calculating standings…</h3>
+            <p id="winnerSubtext" class="text-xs text-slate-600">Most stickers at month end wins the dance crown.</p>
+            <div class="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-1 text-sm font-semibold">
+              <span class="inline-flex items-center gap-1.5 text-blue-700">
+                <span id="turtleMiniSlot"></span>
+                <span>Dad Sea Turtles: <strong id="dadStickerCount">0</strong></span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-emerald-700">
+                <span id="sealMiniSlot"></span>
+                <span>Sam Seals: <strong id="samStickerCount">0</strong></span>
+              </span>
+            </div>
+          </div>
+
+          <div id="danceArena" class="flex items-center justify-center gap-4 px-5 py-2.5 rounded-xl bg-white border border-slate-200 min-h-[96px] min-w-[210px]">
+            <div id="danceTurtleWrap" class="hidden flex-col items-center">
+              <div id="danceTurtleSvg"></div>
+              <span class="text-[11px] font-bold text-blue-700 mt-0.5">Dad</span>
+            </div>
+            <div id="danceSealWrap" class="hidden flex-col items-center">
+              <div id="danceSealSvg"></div>
+              <span class="text-[11px] font-bold text-emerald-700 mt-0.5">Sam</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Calendar Weekday Header -->
+        <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+
+        <!-- Calendar Days Grid -->
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+
+        <!-- Selected Day 4-Part Qualification Readout -->
+        <div id="selectedDayCriteria" class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
+      </div>
+
+      <!-- Unit Summary & Filters -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Dad Completion</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Red &rarr; Blue</span>
+          </div>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span id="dadSummaryCount" class="text-2xl font-bold target-unmet">0 / 0</span>
+            <span id="dadSummaryPct" class="text-sm font-semibold text-slate-600">0%</span>
+          </div>
+          <div class="mt-2.5 w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="dadProgressBar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sam Completion</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Red &rarr; Green</span>
+          </div>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span id="samSummaryCount" class="text-2xl font-bold target-unmet">0 / 0</span>
+            <span id="samSummaryPct" class="text-sm font-semibold text-slate-600">0%</span>
+          </div>
+          <div class="mt-2.5 w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="samProgressBar" class="h-full bg-green-600 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Filters &amp; Day Actions</span>
+          <div class="mt-2 flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer font-medium">
+              <input id="onlyUnmetToggle" type="checkbox" class="rounded border-slate-300" />
+              Show unmet only
+            </label>
+            <button id="resetDayBtn" type="button" class="text-xs font-semibold text-slate-500 hover:text-red-600 transition">
+              Clear day values
+            </button>
+          </div>
+          <p id="activeRoleHint" class="mt-2 text-[11px] text-slate-500">
+            Viewing both lists. Switch Active As above to focus on Dad or Sam.
+          </p>
+        </div>
+      </div>
+
+      <!-- Daily Wellness Check-Ins (Sleep, Weight, Activity) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Daily Wellness Check-Ins</h2>
+            <p class="text-xs text-slate-500">Saved immediately and broadcast to the room. Enter sleep hours, weight (lbs), and exercise activity/notes.</p>
+          </div>
+          <span id="lastUpdatedLabel" class="text-xs text-slate-400">Waiting for edits…</span>
+        </div>
+
+        <div id="checkInsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Dad Check-In -->
+          <div id="dadCheckInCard" class="rounded-xl border border-blue-200/80 bg-blue-50/30 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-blue-700">Dad Check-In</h3>
+              <span class="text-[11px] font-medium text-blue-700/80">Sleep 7.5–8.0h &bull; Weight &gt; 0 &bull; Activity</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label for="dadSleepInput" class="block text-xs font-medium text-slate-600 mb-1">Sleep (hrs)</label>
+                <input id="dadSleepInput" type="number" step="0.1" min="0" max="24" placeholder="7.5" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label for="dadWeightInput" class="block text-xs font-medium text-slate-600 mb-1">Weight (lbs)</label>
+                <input id="dadWeightInput" type="number" step="0.1" min="0" max="900" placeholder="0.0" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label for="dadActivityInput" class="block text-xs font-medium text-slate-600 mb-1">Activity / Notes</label>
+                <input id="dadActivityInput" type="text" maxlength="100" placeholder="e.g., 30m walk, elliptical" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Sam Check-In -->
+          <div id="samCheckInCard" class="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-emerald-700">Sam Check-In</h3>
+              <span class="text-[11px] font-medium text-emerald-700/80">Sleep 7.5–8.0h &bull; Weight &gt; 0 &bull; Activity</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label for="samSleepInput" class="block text-xs font-medium text-slate-600 mb-1">Sleep (hrs)</label>
+                <input id="samSleepInput" type="number" step="0.1" min="0" max="24" placeholder="8.0" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label for="samWeightInput" class="block text-xs font-medium text-slate-600 mb-1">Weight (lbs)</label>
+                <input id="samWeightInput" type="number" step="0.1" min="0" max="900" placeholder="162.0" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label for="samActivityInput" class="block text-xs font-medium text-slate-600 mb-1">Activity / Notes</label>
+                <input id="samActivityInput" type="text" maxlength="100" placeholder="e.g., walk with Dad, stretch" class="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="flex flex-wrap items-center gap-2" id="categoryPills">
+        <button data-cat="ALL" type="button" class="cat-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white">All Categories</button>
+        <button data-cat="Core Macros & Hydration" type="button" class="cat-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Core Macros &amp; Hydration</button>
+        <button data-cat="Key Electrolytes & Major Minerals" type="button" class="cat-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Electrolytes &amp; Major Minerals</button>
+        <button data-cat="Other Minerals & Choline" type="button" class="cat-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Other Minerals &amp; Choline</button>
+        <button data-cat="Vitamins" type="button" class="cat-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Vitamins</button>
+      </div>
+
+      <!-- Unified Lists Container -->
+      <div id="listsContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <!-- Dad Column -->
+        <div id="dadColumn" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Dad's Daily Targets</h2>
+              <p class="text-xs text-slate-500">Progress: <span class="target-unmet font-semibold">Red (0%)</span> &rarr; <span class="target-dad-met font-semibold">Blue (100%)</span></p>
+            </div>
+            <span id="dadColBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">0 met</span>
+          </div>
+          <div id="dadItemsRoot" class="divide-y divide-slate-100"></div>
+        </div>
+
+        <!-- Sam Column -->
+        <div id="samColumn" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Sam's Daily Targets</h2>
+              <p class="text-xs text-slate-500">Progress: <span class="target-unmet font-semibold">Red (0%)</span> &rarr; <span class="target-sam-met font-semibold">Green (100%)</span></p>
+            </div>
+            <span id="samColBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">0 met</span>
+          </div>
+          <div id="samItemsRoot" class="divide-y divide-slate-100"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROGRESS & HISTORY VIEW -->
+    <section id="historyView" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Progress &amp; History</h2>
+            <p class="text-xs text-slate-500">Multi-day completion history, sticker counts, sleep hours, weight (lbs), and exercise activity.</p>
+          </div>
+          <button id="exportCsvBtn" type="button" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800">
+            Export CSV
+          </button>
+        </div>
+
+        <!-- Compact Visual Trend Bars -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+          <div class="rounded-xl border border-slate-200 p-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Recent Completion % (Dad Blue / Sam Green)</h3>
+            <div id="completionChart" class="space-y-2.5 text-xs"></div>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Recent Weight &amp; Sleep Snapshot</h3>
+            <div id="wellnessChart" class="space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- History Table -->
+        <div class="overflow-x-auto thin-scroll border border-slate-200 rounded-xl">
+          <table class="min-w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3 font-semibold">Date</th>
+                <th class="py-2.5 px-3 font-semibold text-blue-700">Dad Sticker</th>
+                <th class="py-2.5 px-3 font-semibold text-blue-700">Dad Met</th>
+                <th class="py-2.5 px-3 font-semibold text-blue-700">Dad Sleep</th>
+                <th class="py-2.5 px-3 font-semibold text-blue-700">Dad Wt</th>
+                <th class="py-2.5 px-3 font-semibold text-blue-700">Dad Activity</th>
+                <th class="py-2.5 px-3 font-semibold text-emerald-700">Sam Sticker</th>
+                <th class="py-2.5 px-3 font-semibold text-emerald-700">Sam Met</th>
+                <th class="py-2.5 px-3 font-semibold text-emerald-700">Sam Sleep</th>
+                <th class="py-2.5 px-3 font-semibold text-emerald-700">Sam Wt</th>
+                <th class="py-2.5 px-3 font-semibold text-emerald-700">Sam Activity</th>
+                <th class="py-2.5 px-3 font-semibold">Action</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2">
+    <span>Unit Tracker: Dad &amp; Sam &mdash; Shared Room Sync</span>
+    <span>Firebase Firestore real-time sync with automatic localStorage fallback.</span>
+  </footer>
+
+  <!-- Firebase SDK (modular v11.6.1) + Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      collection,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== "undefined" ? __app_id : "unit-tracker-dad-sam";
+    const LOCAL_PREFIX = "unit_tracker_v1_";
+
+    // Exact targets from the conversation
+    const TARGETS = {
+      dad: [
+        { id: "water", cat: "Core Macros & Hydration", label: "Water", unit: "fl oz", min: 125, display: "125–142 fl oz", mode: "range" },
+        { id: "protein", cat: "Core Macros & Hydration", label: "Protein", unit: "g", min: 160, display: "160–195 g", mode: "range" },
+        { id: "carbs", cat: "Core Macros & Hydration", label: "Carbohydrates", unit: "g", min: 145, display: "145–290 g", mode: "range" },
+        { id: "fiber", cat: "Core Macros & Hydration", label: "Fiber", unit: "g", min: 38, display: "38 g", mode: "min" },
+        { id: "added_sugar", cat: "Core Macros & Hydration", label: "Added Sugar", unit: "g", limit: 50, display: "under 50 g max", mode: "max" },
+        { id: "fat", cat: "Core Macros & Hydration", label: "Fat", unit: "g", min: 55, display: "55–85 g", mode: "range" },
+        { id: "sat_fat", cat: "Core Macros & Hydration", label: "Saturated Fat", unit: "g", limit: 22, display: "under 22–25 g max", mode: "max" },
+        { id: "trans_fat", cat: "Core Macros & Hydration", label: "Trans Fat", unit: "g", limit: 0, display: "0 g", mode: "max" },
+        { id: "omega3", cat: "Core Macros & Hydration", label: "Omega-3 (EPA + DHA)", unit: "mg", min: 500, display: "500–1,000 mg", mode: "range" },
+        { id: "omega6", cat: "Core Macros & Hydration", label: "Omega-6 (Linoleic Acid)", unit: "g", min: 17, display: "17 g", mode: "min" },
+
+        { id: "sodium", cat: "Key Electrolytes & Major Minerals", label: "Sodium", unit: "mg", limit: 2300, display: "under 2,300 mg max", mode: "max" },
+        { id: "potassium", cat: "Key Electrolytes & Major Minerals", label: "Potassium", unit: "mg", min: 3400, display: "3,400–4,700 mg", mode: "range" },
+        { id: "chloride", cat: "Key Electrolytes & Major Minerals", label: "Chloride", unit: "mg", min: 2300, display: "2,300 mg", mode: "min" },
+        { id: "calcium", cat: "Key Electrolytes & Major Minerals", label: "Calcium", unit: "mg", min: 1000, display: "1,000–1,200 mg", mode: "range" },
+        { id: "phosphorus", cat: "Key Electrolytes & Major Minerals", label: "Phosphorus", unit: "mg", min: 700, display: "700 mg", mode: "min" },
+        { id: "magnesium", cat: "Key Electrolytes & Major Minerals", label: "Magnesium (Magnesium Glycinate)", unit: "mg", min: 420, display: "420 mg", mode: "min" },
+
+        { id: "choline", cat: "Other Minerals & Choline", label: "Choline", unit: "mg", min: 550, display: "550 mg", mode: "min" },
+        { id: "zinc", cat: "Other Minerals & Choline", label: "Zinc", unit: "mg", min: 11, display: "11 mg", mode: "min" },
+        { id: "iron", cat: "Other Minerals & Choline", label: "Iron", unit: "mg", min: 8, display: "8 mg", mode: "min" },
+        { id: "fluoride", cat: "Other Minerals & Choline", label: "Fluoride", unit: "mg", min: 4, display: "4 mg", mode: "min" },
+        { id: "manganese", cat: "Other Minerals & Choline", label: "Manganese", unit: "mg", min: 2.3, display: "2.3 mg", mode: "min" },
+        { id: "copper", cat: "Other Minerals & Choline", label: "Copper", unit: "mg", min: 0.9, display: "0.9 mg", mode: "min" },
+        { id: "iodine", cat: "Other Minerals & Choline", label: "Iodine", unit: "mcg", min: 150, display: "0.15 mg (150 mcg)", mode: "min" },
+        { id: "selenium", cat: "Other Minerals & Choline", label: "Selenium", unit: "mcg", min: 55, display: "0.055 mg (55 mcg)", mode: "min" },
+        { id: "molybdenum", cat: "Other Minerals & Choline", label: "Molybdenum", unit: "mcg", min: 45, display: "0.045 mg (45 mcg)", mode: "min" },
+        { id: "chromium", cat: "Other Minerals & Choline", label: "Chromium", unit: "mcg", min: 30, display: "0.03–0.035 mg (30–35 mcg)", mode: "range" },
+
+        { id: "vit_c", cat: "Vitamins", label: "Vitamin C", unit: "mg", min: 90, display: "90 mg", mode: "min" },
+        { id: "vit_b3", cat: "Vitamins", label: "Vitamin B3 (Niacin)", unit: "mg NE", min: 16, display: "16 mg NE", mode: "min" },
+        { id: "vit_e", cat: "Vitamins", label: "Vitamin E", unit: "mg", min: 15, display: "15 mg", mode: "min" },
+        { id: "vit_b5", cat: "Vitamins", label: "Vitamin B5 (Pantothenic Acid)", unit: "mg", min: 5, display: "5 mg", mode: "min" },
+        { id: "vit_b2", cat: "Vitamins", label: "Vitamin B2 (Riboflavin)", unit: "mg", min: 1.3, display: "1.3 mg", mode: "min" },
+        { id: "vit_b6", cat: "Vitamins", label: "Vitamin B6 (Pyridoxine)", unit: "mg", min: 1.3, display: "1.3 mg", mode: "min" },
+        { id: "vit_b1", cat: "Vitamins", label: "Vitamin B1 (Thiamin)", unit: "mg", min: 1.2, display: "1.2 mg", mode: "min" },
+        { id: "vit_a", cat: "Vitamins", label: "Vitamin A", unit: "mcg RAE", min: 900, display: "0.9 mg RAE (900 mcg)", mode: "min" },
+        { id: "vit_b9", cat: "Vitamins", label: "Vitamin B9 (Folate)", unit: "mcg DFE", min: 400, display: "0.4 mg DFE (400 mcg)", mode: "min" },
+        { id: "vit_k", cat: "Vitamins", label: "Vitamin K", unit: "mcg", min: 120, display: "0.12 mg (120 mcg)", mode: "min" },
+        { id: "vit_b7", cat: "Vitamins", label: "Vitamin B7 (Biotin)", unit: "mcg", min: 30, display: "0.03 mg (30 mcg)", mode: "min" },
+        { id: "vit_d", cat: "Vitamins", label: "Vitamin D", unit: "IU", min: 1000, display: "1,000–2,000 IU", mode: "range" },
+        { id: "vit_b12", cat: "Vitamins", label: "Vitamin B12 (Cobalamin)", unit: "mcg", min: 2.4, display: "0.0024 mg (2.4 mcg)", mode: "min" }
+      ],
+      sam: [
+        { id: "water", cat: "Core Macros & Hydration", label: "Water", unit: "fl oz", min: 78, display: "78–91 fl oz", mode: "range" },
+        { id: "protein", cat: "Core Macros & Hydration", label: "Protein", unit: "g", min: 74, display: "74–110 g", mode: "range" },
+        { id: "carbs", cat: "Core Macros & Hydration", label: "Carbohydrates", unit: "g", min: 180, display: "180–260 g", mode: "range" },
+        { id: "fiber", cat: "Core Macros & Hydration", label: "Fiber", unit: "g", min: 26, display: "26 g", mode: "min" },
+        { id: "added_sugar", cat: "Core Macros & Hydration", label: "Added Sugar", unit: "g", limit: 45, display: "under 45–50 g max", mode: "max" },
+        { id: "fat", cat: "Core Macros & Hydration", label: "Fat", unit: "g", min: 50, display: "50–78 g", mode: "range" },
+        { id: "sat_fat", cat: "Core Macros & Hydration", label: "Saturated Fat", unit: "g", limit: 20, display: "under 20–22 g max", mode: "max" },
+        { id: "trans_fat", cat: "Core Macros & Hydration", label: "Trans Fat", unit: "g", limit: 0, display: "0 g", mode: "max" },
+        { id: "omega3", cat: "Core Macros & Hydration", label: "Omega-3 (EPA + DHA)", unit: "mg", min: 250, display: "250–500 mg", mode: "range" },
+        { id: "omega6", cat: "Core Macros & Hydration", label: "Omega-6 (Linoleic Acid)", unit: "g", min: 11, display: "11–12 g", mode: "range" },
+
+        { id: "sodium", cat: "Key Electrolytes & Major Minerals", label: "Sodium", unit: "mg", limit: 2300, display: "under 2,300 mg max", mode: "max" },
+        { id: "potassium", cat: "Key Electrolytes & Major Minerals", label: "Potassium", unit: "mg", min: 2300, display: "2,300–2,600 mg", mode: "range" },
+        { id: "chloride", cat: "Key Electrolytes & Major Minerals", label: "Chloride", unit: "mg", min: 2300, display: "2,300 mg", mode: "min" },
+        { id: "calcium", cat: "Key Electrolytes & Major Minerals", label: "Calcium", unit: "mg", min: 1300, display: "1,300 mg", mode: "min" },
+        { id: "phosphorus", cat: "Key Electrolytes & Major Minerals", label: "Phosphorus", unit: "mg", min: 1250, display: "1,250 mg", mode: "min" },
+        { id: "magnesium", cat: "Key Electrolytes & Major Minerals", label: "Magnesium (Magnesium Glycinate)", unit: "mg", min: 360, display: "360 mg", mode: "min" },
+
+        { id: "choline", cat: "Other Minerals & Choline", label: "Choline", unit: "mg", min: 400, display: "400 mg", mode: "min" },
+        { id: "zinc", cat: "Other Minerals & Choline", label: "Zinc", unit: "mg", min: 9, display: "9 mg", mode: "min" },
+        { id: "iron", cat: "Other Minerals & Choline", label: "Iron", unit: "mg", min: 8, display: "8–15 mg (Nexplanon)", mode: "range" },
+        { id: "fluoride", cat: "Other Minerals & Choline", label: "Fluoride", unit: "mg", min: 3, display: "3 mg", mode: "min" },
+        { id: "manganese", cat: "Other Minerals & Choline", label: "Manganese", unit: "mg", min: 1.6, display: "1.6 mg", mode: "min" },
+        { id: "copper", cat: "Other Minerals & Choline", label: "Copper", unit: "mg", min: 0.89, display: "0.89 mg", mode: "min" },
+        { id: "iodine", cat: "Other Minerals & Choline", label: "Iodine", unit: "mcg", min: 150, display: "0.15 mg (150 mcg)", mode: "min" },
+        { id: "selenium", cat: "Other Minerals & Choline", label: "Selenium", unit: "mcg", min: 55, display: "0.055 mg (55 mcg)", mode: "min" },
+        { id: "molybdenum", cat: "Other Minerals & Choline", label: "Molybdenum", unit: "mcg", min: 43, display: "0.043 mg (43 mcg)", mode: "min" },
+        { id: "chromium", cat: "Other Minerals & Choline", label: "Chromium", unit: "mcg", min: 24, display: "0.024 mg (24 mcg)", mode: "min" },
+
+        { id: "vit_c", cat: "Vitamins", label: "Vitamin C", unit: "mg", min: 65, display: "65 mg", mode: "min" },
+        { id: "vit_b3", cat: "Vitamins", label: "Vitamin B3 (Niacin)", unit: "mg NE", min: 14, display: "14 mg NE", mode: "min" },
+        { id: "vit_e", cat: "Vitamins", label: "Vitamin E", unit: "mg", min: 15, display: "15 mg", mode: "min" },
+        { id: "vit_b5", cat: "Vitamins", label: "Vitamin B5 (Pantothenic Acid)", unit: "mg", min: 5, display: "5 mg", mode: "min" },
+        { id: "vit_b2", cat: "Vitamins", label: "Vitamin B2 (Riboflavin)", unit: "mg", min: 1.0, display: "1.0 mg", mode: "min" },
+        { id: "vit_b6", cat: "Vitamins", label: "Vitamin B6 (Pyridoxine)", unit: "mg", min: 1.2, display: "1.2 mg", mode: "min" },
+        { id: "vit_b1", cat: "Vitamins", label: "Vitamin B1 (Thiamin)", unit: "mg", min: 1.0, display: "1.0 mg", mode: "min" },
+        { id: "vit_a", cat: "Vitamins", label: "Vitamin A", unit: "mcg RAE", min: 700, display: "0.7 mg RAE (700 mcg)", mode: "min" },
+        { id: "vit_b9", cat: "Vitamins", label: "Vitamin B9 (Folate)", unit: "mcg DFE", min: 400, display: "0.4 mg DFE (400 mcg)", mode: "min" },
+        { id: "vit_k", cat: "Vitamins", label: "Vitamin K", unit: "mcg", min: 75, display: "0.075 mg (75 mcg)", mode: "min" },
+        { id: "vit_b7", cat: "Vitamins", label: "Vitamin B7 (Biotin)", unit: "mcg", min: 25, display: "0.025 mg (25 mcg)", mode: "min" },
+        { id: "vit_d", cat: "Vitamins", label: "Vitamin D", unit: "IU", min: 600, display: "600–2,000 IU", mode: "range" },
+        { id: "vit_b12", cat: "Vitamins", label: "Vitamin B12 (Cobalamin)", unit: "mcg", min: 2.4, display: "0.0024 mg (2.4 mcg)", mode: "min" }
+      ]
+    };
+
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function formatNum(n) {
+      if (Number.isInteger(n)) return String(n);
+      return Number(n.toFixed(2)).toString();
+    }
+
+    function roundSmart(n) {
+      return Math.round(n * 1000) / 1000;
+    }
+
+    function emptyDayRecord(dateStr) {
+      return {
+        date: dateStr,
+        updatedAt: 0,
+        dad: { values: {}, manualChecks: {}, sleep: "", weight: "", activity: "" },
+        sam: { values: {}, manualChecks: {}, sleep: "", weight: "", activity: "" }
+      };
+    }
+
+    // SVG Stickers (Sea Turtle for Dad, Seal for Sam)
+    function seaTurtleSvg(size = 34, animated = false) {
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 64 64" class="${animated ? "dance-active" : ""}" aria-label="Sea Turtle Sticker" role="img">
+          <g class="mascot-body">
+            <ellipse class="mascot-flipper" cx="17" cy="27" rx="9" ry="4.5" transform="rotate(-28 17 27)" fill="#0284c7" stroke="#0f172a" stroke-width="2" />
+            <ellipse class="mascot-flipper" cx="47" cy="27" rx="9" ry="4.5" transform="rotate(28 47 27)" fill="#0284c7" stroke="#0f172a" stroke-width="2" />
+            <ellipse cx="20" cy="46" rx="7" ry="4" transform="rotate(25 20 46)" fill="#0369a1" stroke="#0f172a" stroke-width="2" />
+            <ellipse cx="44" cy="46" rx="7" ry="4" transform="rotate(-25 44 46)" fill="#0369a1" stroke="#0f172a" stroke-width="2" />
+            <circle cx="32" cy="14" r="7.5" fill="#0ea5e9" stroke="#0f172a" stroke-width="2" />
+            <circle cx="29.5" cy="12.5" r="1.4" fill="#0f172a" />
+            <circle cx="34.5" cy="12.5" r="1.4" fill="#0f172a" />
+            <ellipse cx="32" cy="35" rx="15" ry="17" fill="#2563eb" stroke="#0f172a" stroke-width="2.2" />
+            <path d="M32 22 L39 30 L36 42 L28 42 L25 30 Z" fill="#60a5fa" stroke="#1d4ed8" stroke-width="1.6" />
+          </g>
+        </svg>
+      `;
+    }
+
+    function sealSvg(size = 34, animated = false) {
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 64 64" class="${animated ? "dance-active" : ""}" aria-label="Seal Sticker" role="img">
+          <g class="mascot-body">
+            <path d="M25 48 L32 58 L39 48 Z" fill="#15803d" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+            <ellipse class="mascot-flipper" cx="18" cy="37" rx="8" ry="4" transform="rotate(-20 18 37)" fill="#16a34a" stroke="#0f172a" stroke-width="2" />
+            <ellipse class="mascot-flipper" cx="46" cy="37" rx="8" ry="4" transform="rotate(20 46 37)" fill="#16a34a" stroke="#0f172a" stroke-width="2" />
+            <ellipse cx="32" cy="37" rx="13" ry="17" fill="#22c55e" stroke="#0f172a" stroke-width="2.2" />
+            <circle cx="32" cy="18" r="9.5" fill="#4ade80" stroke="#0f172a" stroke-width="2.2" />
+            <circle cx="28.5" cy="16.5" r="1.5" fill="#0f172a" />
+            <circle cx="35.5" cy="16.5" r="1.5" fill="#0f172a" />
+            <ellipse cx="32" cy="20.5" rx="2.6" ry="1.8" fill="#0f172a" />
+            <path d="M22 20 L27 21 M22 23 L27 22.5 M42 20 L37 21 M42 23 L37 22.5" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round" />
+          </g>
+        </svg>
+      `;
+    }
+
+    let state = {
+      roomCode: "DAD-SAM-UNIT",
+      activeRole: "both", // "both" | "dad" | "sam"
+      selectedDate: todayISO(),
+      calendarMonth: todayISO().slice(0, 7),
+      dancePreview: false,
+      category: "ALL",
+      onlyUnmet: false,
+      records: {},
+      cloudConnected: false,
+      user: null
+    };
+
+    let db = null;
+    let unsubscribeRoom = null;
+    const stepInputs = {};
+
+    function showBanner(msg, isError = false) {
+      const banner = document.getElementById("statusBanner");
+      const inner = document.getElementById("statusBannerInner");
+      const text = document.getElementById("statusBannerText");
+      text.textContent = msg;
+      inner.className = isError
+        ? "flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-sm border bg-red-950 text-red-100 border-red-800"
+        : "flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-sm border bg-slate-900 text-white border-slate-800";
+      banner.classList.remove("hidden");
+    }
+
+    function loadLocalRoom(roomCode) {
+      const map = {};
+      try {
+        const prefix = `${LOCAL_PREFIX}${roomCode}_`;
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(prefix)) {
+            const dateStr = k.slice(prefix.length);
+            map[dateStr] = JSON.parse(localStorage.getItem(k));
+          }
+        }
+      } catch (e) {
+        console.warn("Local storage read failed:", e);
+      }
+      return map;
+    }
+
+    function saveLocalRecord(roomCode, record) {
+      try {
+        localStorage.setItem(`${LOCAL_PREFIX}${roomCode}_${record.date}`, JSON.stringify(record));
+      } catch (e) {
+        console.warn("Local storage write failed:", e);
+      }
+    }
+
+    function getRecord(dateStr) {
+      if (!state.records[dateStr]) {
+        state.records[dateStr] = emptyDayRecord(dateStr);
+      }
+      return state.records[dateStr];
+    }
+
+    function isItemMet(person, item, record) {
+      const personData = record[person] || { values: {}, manualChecks: {} };
+      if (personData.manualChecks && personData.manualChecks[item.id]) return true;
+      const val = Number(personData.values?.[item.id] ?? 0);
+      if (item.mode === "max") {
+        if (item.limit === 0) return val === 0;
+        return val <= item.limit;
+      }
+      return val >= item.min;
+    }
+
+    function interpolateHsl(start, end, t) {
+      const clamped = Math.max(0, Math.min(1, t));
+      const h = start.h + (end.h - start.h) * clamped;
+      const s = start.s + (end.s - start.s) * clamped;
+      const l = start.l + (end.l - start.l) * clamped;
+      return `hsl(${h.toFixed(1)}, ${s.toFixed(1)}%, ${l.toFixed(1)}%)`;
+    }
+
+    function getProgressVisual(person, item, val, manualMet) {
+      const targetColor = person === "sam"
+        ? { h: 142, s: 76, l: 36 } // #16a34a
+        : { h: 221, s: 83, l: 53 }; // #2563eb
+      const redColor = { h: 0, s: 72, l: 51 }; // #dc2626
+
+      if (manualMet) {
+        return {
+          percent: 100,
+          ratioLabel: "100%",
+          color: person === "sam" ? "#16a34a" : "#2563eb"
+        };
+      }
+
+      if (item.mode === "max") {
+        if (item.limit === 0) {
+          const exceeded = val > 0;
+          return {
+            percent: 100,
+            ratioLabel: exceeded ? "Over 0" : "Within cap",
+            color: exceeded ? "#dc2626" : (person === "sam" ? "#16a34a" : "#2563eb")
+          };
+        }
+        const ratio = val / item.limit;
+        const exceeded = val > item.limit;
+        return {
+          percent: Math.max(0, Math.min(100, ratio * 100)),
+          ratioLabel: exceeded ? `${Math.round(ratio * 100)}% (Over)` : `${Math.round(ratio * 100)}% cap`,
+          color: exceeded ? "#dc2626" : (person === "sam" ? "#16a34a" : "#2563eb")
+        };
+      }
+
+      const goal = item.min || 1;
+      const ratio = val / goal;
+      const clampedRatio = Math.max(0, Math.min(1, ratio));
+      return {
+        percent: Math.max(0, Math.min(100, ratio * 100)),
+        ratioLabel: `${Math.round(ratio * 100)}%`,
+        color: interpolateHsl(redColor, targetColor, clampedRatio)
+      };
+    }
+
+    function computeStats(person, record) {
+      const list = TARGETS[person];
+      let met = 0;
+      for (const item of list) {
+        if (isItemMet(person, item, record)) met++;
+      }
+      const total = list.length;
+      const pct = total ? Math.round((met / total) * 100) : 0;
+      return { met, total, pct };
+    }
+
+    function evaluateQualification(person, record) {
+      const pData = record?.[person] || { values: {}, manualChecks: {}, sleep: "", weight: "", activity: "" };
+      const sleepNum = parseFloat(pData.sleep);
+      const sleepOk = !Number.isNaN(sleepNum) && sleepNum >= 7.5 && sleepNum <= 8.0;
+
+      const weightNum = parseFloat(pData.weight);
+      const weightOk = !Number.isNaN(weightNum) && weightNum > 0;
+
+      const activityOk = typeof pData.activity === "string" && pData.activity.trim().length > 0;
+
+      const stats = computeStats(person, record || emptyDayRecord(""));
+      const nutritionOk = stats.total > 0 && stats.met === stats.total;
+
+      return {
+        sleepOk,
+        weightOk,
+        activityOk,
+        nutritionOk,
+        qualified: sleepOk && weightOk && activityOk && nutritionOk,
+        nutritionMet: stats.met,
+        nutritionTotal: stats.total
+      };
+    }
+
+    // Firebase Firestore real-time room sync
+    async function initFirebaseAndConnect(roomCode) {
+      const cleanRoom = (roomCode || "DAD-SAM-UNIT").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "-") || "DAD-SAM-UNIT";
+      state.roomCode = cleanRoom;
+      document.getElementById("roomCodeInput").value = cleanRoom;
+
+      state.records = loadLocalRoom(cleanRoom);
+      renderAll();
+
+      if (unsubscribeRoom) {
+        unsubscribeRoom();
+        unsubscribeRoom = null;
+      }
+
+      if (typeof __firebase_config === "undefined" || !__firebase_config) {
+        setSyncBadge(false, "Local Mode");
+        return;
+      }
+
+      try {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig, `app-${cleanRoom}`);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        state.user = auth.currentUser;
+
+        const roomDaysCol = collection(db, "artifacts", appId, "public", "data", `rooms_${cleanRoom}`);
+        unsubscribeRoom = onSnapshot(
+          roomDaysCol,
+          (snapshot) => {
+            state.cloudConnected = true;
+            setSyncBadge(true, `Live Sync (${cleanRoom})`);
+            snapshot.docChanges().forEach((change) => {
+              if (change.type === "added" || change.type === "modified") {
+                const data = change.doc.data();
+                if (data && data.date) {
+                  const local = state.records[data.date];
+                  if (!local || (data.updatedAt || 0) >= (local.updatedAt || 0)) {
+                    state.records[data.date] = data;
+                    saveLocalRecord(cleanRoom, data);
+                  }
+                }
+              }
+            });
+            renderAll();
+          },
+          (err) => {
+            console.warn("Firestore snapshot error:", err);
+            state.cloudConnected = false;
+            setSyncBadge(false, "Local Mode");
+          }
+        );
+      } catch (err) {
+        console.warn("Firebase init skipped/failed:", err);
+        state.cloudConnected = false;
+        setSyncBadge(false, "Local Mode");
+      }
+    }
+
+    function setSyncBadge(connected, label) {
+      const badge = document.getElementById("syncStatusBadge");
+      badge.className = connected
+        ? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
+        : "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200";
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full ${connected ? "bg-emerald-600" : "bg-amber-500"}"></span>${label}`;
+    }
+
+    async function persistRecord(record) {
+      record.updatedAt = Date.now();
+      state.records[record.date] = record;
+      saveLocalRecord(state.roomCode, record);
+      document.getElementById("lastUpdatedLabel").textContent =
+        `Synced ${new Date(record.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+
+      if (db && state.user) {
+        try {
+          const ref = doc(db, "artifacts", appId, "public", "data", `rooms_${state.roomCode}`, record.date);
+          await setDoc(ref, record, { merge: true });
+        } catch (err) {
+          console.warn("Cloud write failed, kept locally:", err);
+        }
+      }
+    }
+
+    function renderRoleLayout() {
+      const dadCol = document.getElementById("dadColumn");
+      const samCol = document.getElementById("samColumn");
+      const dadCard = document.getElementById("dadCheckInCard");
+      const samCard = document.getElementById("samCheckInCard");
+      const listsContainer = document.getElementById("listsContainer");
+      const checkInsGrid = document.getElementById("checkInsGrid");
+      const hint = document.getElementById("activeRoleHint");
+
+      document.querySelectorAll(".role-btn").forEach((btn) => {
+        const active = btn.dataset.role === state.activeRole;
+        btn.className = active
+          ? "role-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition"
+          : "role-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+      });
+
+      if (state.activeRole === "dad") {
+        dadCol.classList.remove("hidden");
+        samCol.classList.add("hidden");
+        dadCard.classList.remove("hidden");
+        samCard.classList.add("hidden");
+        listsContainer.className = "grid grid-cols-1 gap-5";
+        checkInsGrid.className = "grid grid-cols-1 gap-4";
+        hint.textContent = "Active As Dad. Switch to View Both or Sam anytime.";
+      } else if (state.activeRole === "sam") {
+        samCol.classList.remove("hidden");
+        dadCol.classList.add("hidden");
+        samCard.classList.remove("hidden");
+        dadCard.classList.add("hidden");
+        listsContainer.className = "grid grid-cols-1 gap-5";
+        checkInsGrid.className = "grid grid-cols-1 gap-4";
+        hint.textContent = "Active As Sam. Switch to View Both or Dad anytime.";
+      } else {
+        dadCol.classList.remove("hidden");
+        samCol.classList.remove("hidden");
+        dadCard.classList.remove("hidden");
+        samCard.classList.remove("hidden");
+        listsContainer.className = "grid grid-cols-1 xl:grid-cols-2 gap-5";
+        checkInsGrid.className = "grid grid-cols-1 lg:grid-cols-2 gap-4";
+        hint.textContent = "Viewing both lists in real time.";
+      }
+    }
+
+    function renderSummaries() {
+      const rec = getRecord(state.selectedDate);
+      const dad = computeStats("dad", rec);
+      const sam = computeStats("sam", rec);
+
+      const dadCountEl = document.getElementById("dadSummaryCount");
+      dadCountEl.textContent = `${dad.met} / ${dad.total}`;
+      dadCountEl.className = `text-2xl font-bold ${dad.met === dad.total ? "target-dad-met" : "target-unmet"}`;
+      document.getElementById("dadSummaryPct").textContent = `${dad.pct}%`;
+      document.getElementById("dadProgressBar").style.width = `${dad.pct}%`;
+      document.getElementById("dadColBadge").textContent = `${dad.met}/${dad.total} met`;
+
+      const samCountEl = document.getElementById("samSummaryCount");
+      samCountEl.textContent = `${sam.met} / ${sam.total}`;
+      samCountEl.className = `text-2xl font-bold ${sam.met === sam.total ? "target-sam-met" : "target-unmet"}`;
+      document.getElementById("samSummaryPct").textContent = `${sam.pct}%`;
+      document.getElementById("samProgressBar").style.width = `${sam.pct}%`;
+      document.getElementById("samColBadge").textContent = `${sam.met}/${sam.total} met`;
+    }
+
+    function renderCheckIns() {
+      const rec = getRecord(state.selectedDate);
+      document.getElementById("dadSleepInput").value = rec.dad.sleep ?? "";
+      document.getElementById("dadWeightInput").value = rec.dad.weight ?? "";
+      document.getElementById("dadActivityInput").value = rec.dad.activity ?? "";
+      document.getElementById("samSleepInput").value = rec.sam.sleep ?? "";
+      document.getElementById("samWeightInput").value = rec.sam.weight ?? "";
+      document.getElementById("samActivityInput").value = rec.sam.activity ?? "";
+    }
+
+    function renderColumn(person) {
+      const root = document.getElementById(`${person}ItemsRoot`);
+      const record = getRecord(state.selectedDate);
+      const personData = record[person] || { values: {}, manualChecks: {} };
+      const items = TARGETS[person].filter((item) => {
+        if (state.category !== "ALL" && item.cat !== state.category) return false;
+        if (state.onlyUnmet && isItemMet(person, item, record)) return false;
+        return true;
+      });
+
+      const frag = document.createDocumentFragment();
+      let currentCat = "";
+
+      for (const item of items) {
+        if (item.cat !== currentCat) {
+          currentCat = item.cat;
+          const catHeader = document.createElement("div");
+          catHeader.className = "px-4 sm:px-5 py-2 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500 sticky top-0";
+          catHeader.textContent = currentCat;
+          frag.appendChild(catHeader);
+        }
+
+        const val = Number(personData.values?.[item.id] ?? 0);
+        const manual = Boolean(personData.manualChecks?.[item.id]);
+        const visual = getProgressVisual(person, item, val, manual);
+        const accentStyle = `color: ${visual.color};`;
+
+        const row = document.createElement("div");
+        row.className = "px-4 sm:px-5 py-3 flex flex-col gap-2 hover:bg-slate-50/60 transition";
+
+        const topRow = document.createElement("div");
+        topRow.className = "flex flex-col sm:flex-row sm:items-center justify-between gap-2.5";
+
+        const info = document.createElement("div");
+        info.className = "min-w-0 flex-1";
+        info.innerHTML = `
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div class="flex flex-wrap items-baseline gap-2">
+              <span class="text-sm font-semibold" style="${accentStyle}">${item.label}</span>
+              <span class="text-xs font-medium text-slate-500">Target: ${item.display}</span>
+            </div>
+            <span class="text-xs font-semibold" style="${accentStyle}">${visual.ratioLabel}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-0.5">
+            <span>Current: <strong style="${accentStyle}">${formatNum(val)} ${item.unit}</strong></span>
+            <label class="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-600 cursor-pointer">
+              <input type="checkbox" class="manual-override-chk rounded border-slate-300 w-3.5 h-3.5" ${manual ? "checked" : ""} />
+              <span>Override met</span>
+            </label>
+          </div>
+        `;
+
+        const overrideChk = info.querySelector(".manual-override-chk");
+        overrideChk.addEventListener("change", async () => {
+          const rec = getRecord(state.selectedDate);
+          rec[person].manualChecks[item.id] = overrideChk.checked;
+          await persistRecord(rec);
+          renderAll();
+        });
+
+        const controls = document.createElement("div");
+        controls.className = "flex items-center gap-1.5 shrink-0";
+
+        const key = `${person}_${item.id}`;
+        const input = document.createElement("input");
+        input.type = "number";
+        input.step = "any";
+        input.min = "0";
+        input.placeholder = "0";
+        input.value = stepInputs[key] ?? "";
+        input.setAttribute("aria-label", `${person} ${item.label} amount`);
+        input.className = "w-20 px-2 py-1.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400";
+        input.addEventListener("input", () => {
+          stepInputs[key] = input.value;
+        });
+
+        const addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.textContent = "+ Add";
+        addBtn.className = "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 active:scale-[0.98] transition";
+        addBtn.addEventListener("click", async () => {
+          const delta = parseFloat(input.value);
+          if (Number.isNaN(delta) || delta <= 0) {
+            showBanner("Enter a positive number before clicking + Add.", true);
+            return;
+          }
+          const rec = getRecord(state.selectedDate);
+          const cur = Number(rec[person].values[item.id] ?? 0);
+          rec[person].values[item.id] = roundSmart(cur + delta);
+          rec[person].manualChecks[item.id] = false;
+          stepInputs[key] = "";
+          await persistRecord(rec);
+          renderAll();
+        });
+
+        const subBtn = document.createElement("button");
+        subBtn.type = "button";
+        subBtn.textContent = "- Sub";
+        subBtn.className = "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 active:scale-[0.98] transition";
+        subBtn.addEventListener("click", async () => {
+          const delta = parseFloat(input.value);
+          const amount = Number.isNaN(delta) || delta <= 0 ? 1 : delta;
+          const rec = getRecord(state.selectedDate);
+          const cur = Number(rec[person].values[item.id] ?? 0);
+          rec[person].values[item.id] = roundSmart(Math.max(0, cur - amount));
+          rec[person].manualChecks[item.id] = false;
+          stepInputs[key] = "";
+          await persistRecord(rec);
+          renderAll();
+        });
+
+        controls.appendChild(input);
+        controls.appendChild(addBtn);
+        controls.appendChild(subBtn);
+
+        topRow.appendChild(info);
+        topRow.appendChild(controls);
+
+        const track = document.createElement("div");
+        track.className = "progress-track";
+        const fill = document.createElement("div");
+        fill.className = "progress-fill";
+        fill.style.width = `${visual.percent.toFixed(1)}%`;
+        fill.style.backgroundColor = visual.color;
+        track.appendChild(fill);
+
+        row.appendChild(topRow);
+        row.appendChild(track);
+        frag.appendChild(row);
+      }
+
+      root.innerHTML = "";
+      if (items.length === 0) {
+        root.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">No items match the current filter.</div>`;
+      } else {
+        root.appendChild(frag);
+      }
+    }
+
+    function renderCalendarAndWinner() {
+      const [yearStr, monthStr] = state.calendarMonth.split("-");
+      const year = Number(yearStr);
+      const monthIdx = Number(monthStr) - 1;
+      const monthDate = new Date(year, monthIdx, 1);
+
+      document.getElementById("calendarMonthLabel").textContent =
+        monthDate.toLocaleDateString([], { month: "long", year: "numeric" });
+
+      const firstWeekday = monthDate.getDay();
+      const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+
+      let dadStickers = 0;
+      let samStickers = 0;
+      const grid = document.getElementById("calendarGrid");
+      const cells = [];
+
+      for (let i = 0; i < firstWeekday; i++) {
+        cells.push(`<div class="min-h-[72px] rounded-xl bg-slate-50/50 border border-dashed border-slate-200"></div>`);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${yearStr}-${monthStr}-${String(day).padStart(2, "0")}`;
+        const rec = state.records[dateStr] || emptyDayRecord(dateStr);
+        const dadQual = evaluateQualification("dad", rec);
+        const samQual = evaluateQualification("sam", rec);
+
+        if (dadQual.qualified) dadStickers++;
+        if (samQual.qualified) samStickers++;
+
+        const isSelected = dateStr === state.selectedDate;
+        const isToday = dateStr === todayISO();
+
+        cells.push(`
+          <button
+            type="button"
+            data-cal-date="${dateStr}"
+            class="cal-day-btn min-h-[74px] sm:min-h-[82px] p-1.5 rounded-xl border text-left flex flex-col justify-between transition ${
+              isSelected
+                ? "border-slate-900 bg-slate-50 ring-2 ring-slate-900/15"
+                : "border-slate-200 bg-white hover:border-slate-300"
+            }"
+          >
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-bold ${isToday ? "text-slate-900 underline" : "text-slate-700"}">${day}</span>
+              <span class="flex items-center gap-0.5">
+                <span class="w-1.5 h-1.5 rounded-full ${dadQual.qualified ? "bg-blue-600" : "bg-slate-200"}" title="Dad"></span>
+                <span class="w-1.5 h-1.5 rounded-full ${samQual.qualified ? "bg-green-600" : "bg-slate-200"}" title="Sam"></span>
+              </span>
+            </div>
+            <div class="flex items-center justify-center gap-1 min-h-[34px]">
+              ${dadQual.qualified ? `<span class="sticker-pop">${seaTurtleSvg(28, false)}</span>` : ""}
+              ${samQual.qualified ? `<span class="sticker-pop">${sealSvg(28, false)}</span>` : ""}
+            </div>
+          </button>
+        `);
+      }
+
+      grid.innerHTML = cells.join("");
+      grid.querySelectorAll(".cal-day-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedDate = btn.dataset.calDate;
+          state.calendarMonth = state.selectedDate.slice(0, 7);
+          document.getElementById("datePicker").value = state.selectedDate;
+          renderAll();
+        });
+      });
+
+      document.getElementById("dadStickerCount").textContent = String(dadStickers);
+      document.getElementById("samStickerCount").textContent = String(samStickers);
+      document.getElementById("turtleMiniSlot").innerHTML = seaTurtleSvg(20, false);
+      document.getElementById("sealMiniSlot").innerHTML = sealSvg(20, false);
+
+      const now = new Date();
+      const isMonthEndWindow = now.getFullYear() === year && now.getMonth() === monthIdx && now.getDate() >= daysInMonth - 2;
+      const showDance = state.dancePreview || isMonthEndWindow || dadStickers > 0 || samStickers > 0;
+
+      const headlineEl = document.getElementById("winnerHeadline");
+      const subtextEl = document.getElementById("winnerSubtext");
+      const badgeEl = document.getElementById("winnerStatusBadge");
+      const turtleWrap = document.getElementById("danceTurtleWrap");
+      const sealWrap = document.getElementById("danceSealWrap");
+      const arena = document.getElementById("danceArena");
+
+      arena.classList.toggle("dance-active", showDance);
+      document.getElementById("danceTurtleSvg").innerHTML = seaTurtleSvg(60, showDance);
+      document.getElementById("danceSealSvg").innerHTML = sealSvg(60, showDance);
+
+      if (dadStickers > samStickers) {
+        badgeEl.textContent = isMonthEndWindow ? "Month-End Winner" : "Current Leader";
+        headlineEl.textContent = "Dad leads with Sea Turtles";
+        subtextEl.textContent = `${dadStickers} sea turtle stickers vs. ${samStickers} seal stickers.`;
+        turtleWrap.classList.remove("hidden");
+        turtleWrap.classList.add("flex");
+        sealWrap.classList.add("hidden");
+        sealWrap.classList.remove("flex");
+      } else if (samStickers > dadStickers) {
+        badgeEl.textContent = isMonthEndWindow ? "Month-End Winner" : "Current Leader";
+        headlineEl.textContent = "Sam leads with Seals";
+        subtextEl.textContent = `${samStickers} seal stickers vs. ${dadStickers} sea turtle stickers.`;
+        sealWrap.classList.remove("hidden");
+        sealWrap.classList.add("flex");
+        turtleWrap.classList.add("hidden");
+        turtleWrap.classList.remove("flex");
+      } else {
+        badgeEl.textContent = isMonthEndWindow ? "Month-End Tie" : "Tied Standings";
+        headlineEl.textContent = "Tie: Sea Turtle & Seal dance together";
+        subtextEl.textContent = `Both at ${dadStickers} stickers this month.`;
+        turtleWrap.classList.remove("hidden");
+        turtleWrap.classList.add("flex");
+        sealWrap.classList.remove("hidden");
+        sealWrap.classList.add("flex");
+      }
+
+      const selRec = getRecord(state.selectedDate);
+      const dq = evaluateQualification("dad", selRec);
+      const sq = evaluateQualification("sam", selRec);
+      const pill = (ok, text) =>
+        `<span class="px-2 py-0.5 rounded-full font-medium ${ok ? "bg-slate-900 text-white" : "bg-white text-red-600 border border-red-200"}">${ok ? "✓" : "✕"} ${text}</span>`;
+
+      document.getElementById("selectedDayCriteria").innerHTML = `
+        <div class="space-y-1.5">
+          <div class="font-bold text-blue-700">Dad (${state.selectedDate}) — ${dq.qualified ? "Sea Turtle Earned" : "Sticker Locked"}</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${pill(dq.sleepOk, "Sleep 7.5–8.0h")}
+            ${pill(dq.weightOk, "Weight > 0")}
+            ${pill(dq.activityOk, "Activity")}
+            ${pill(dq.nutritionOk, `Macros/Micros ${dq.nutritionMet}/${dq.nutritionTotal}`)}
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-bold text-emerald-700">Sam (${state.selectedDate}) — ${sq.qualified ? "Seal Earned" : "Sticker Locked"}</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${pill(sq.sleepOk, "Sleep 7.5–8.0h")}
+            ${pill(sq.weightOk, "Weight > 0")}
+            ${pill(sq.activityOk, "Activity")}
+            ${pill(sq.nutritionOk, `Macros/Micros ${sq.nutritionMet}/${sq.nutritionTotal}`)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHistory() {
+      const dates = Object.keys(state.records).sort().reverse();
+      const tbody = document.getElementById("historyTableBody");
+      const compChart = document.getElementById("completionChart");
+      const wellChart = document.getElementById("wellnessChart");
+
+      if (dates.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="12" class="py-6 text-center text-slate-400">No logged days yet.</td></tr>`;
+        compChart.innerHTML = `<div class="text-slate-400">No data yet.</div>`;
+        wellChart.innerHTML = `<div class="text-slate-400">No data yet.</div>`;
+        return;
+      }
+
+      tbody.innerHTML = dates.map((d) => {
+        const rec = state.records[d];
+        const ds = computeStats("dad", rec);
+        const ss = computeStats("sam", rec);
+        const dq = evaluateQualification("dad", rec);
+        const sq = evaluateQualification("sam", rec);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-mono text-xs font-semibold">${d}</td>
+            <td class="py-2 px-3">${dq.qualified ? seaTurtleSvg(22, false) : "—"}</td>
+            <td class="py-2 px-3 font-semibold text-blue-700">${ds.met}/${ds.total}</td>
+            <td class="py-2 px-3">${rec.dad.sleep || "—"}</td>
+            <td class="py-2 px-3">${rec.dad.weight || "—"}</td>
+            <td class="py-2 px-3 max-w-[140px] truncate" title="${rec.dad.activity || ""}">${rec.dad.activity || "—"}</td>
+            <td class="py-2 px-3">${sq.qualified ? sealSvg(22, false) : "—"}</td>
+            <td class="py-2 px-3 font-semibold text-emerald-700">${ss.met}/${ss.total}</td>
+            <td class="py-2 px-3">${rec.sam.sleep || "—"}</td>
+            <td class="py-2 px-3">${rec.sam.weight || "—"}</td>
+            <td class="py-2 px-3 max-w-[140px] truncate" title="${rec.sam.activity || ""}">${rec.sam.activity || "—"}</td>
+            <td class="py-2 px-3">
+              <button type="button" data-open-date="${d}" class="open-date-btn text-xs font-semibold text-slate-700 underline hover:text-slate-900">Open</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll(".open-date-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedDate = btn.dataset.openDate;
+          state.calendarMonth = state.selectedDate.slice(0, 7);
+          document.getElementById("datePicker").value = state.selectedDate;
+          switchTab("daily");
+          renderAll();
+        });
+      });
+
+      const recent = dates.slice(0, 7).reverse();
+      compChart.innerHTML = recent.map((d) => {
+        const rec = state.records[d];
+        const ds = computeStats("dad", rec);
+        const ss = computeStats("sam", rec);
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between font-mono text-[11px] text-slate-600">
+              <span>${d}</span>
+              <span>Dad ${ds.pct}% &bull; Sam ${ss.pct}%</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-blue-600" style="width:${ds.pct}%"></div></div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-green-600" style="width:${ss.pct}%"></div></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      wellChart.innerHTML = recent.map((d) => {
+        const rec = state.records[d];
+        return `
+          <div class="flex items-center justify-between py-1 border-b border-slate-100 last:border-b-0">
+            <span class="font-mono text-[11px] text-slate-600">${d}</span>
+            <span class="text-blue-700 font-medium">Dad: ${rec.dad.weight || "—"} lb / ${rec.dad.sleep || "—"}h</span>
+            <span class="text-emerald-700 font-medium">Sam: ${rec.sam.weight || "—"} lb / ${rec.sam.sleep || "—"}h</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderCalendarAndWinner();
+      renderRoleLayout();
+      renderSummaries();
+      renderCheckIns();
+      renderColumn("dad");
+      renderColumn("sam");
+      renderHistory();
+    }
+
+    function switchTab(tab) {
+      const dailyView = document.getElementById("dailyView");
+      const historyView = document.getElementById("historyView");
+      const tabDaily = document.getElementById("tabDaily");
+      const tabHistory = document.getElementById("tabHistory");
+
+      if (tab === "daily") {
+        dailyView.classList.remove("hidden");
+        historyView.classList.add("hidden");
+        tabDaily.className = "px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition";
+        tabHistory.className = "px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+      } else {
+        dailyView.classList.add("hidden");
+        historyView.classList.remove("hidden");
+        tabHistory.className = "px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition";
+        tabDaily.className = "px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+        renderHistory();
+      }
+    }
+
+    // Event bindings
+    document.getElementById("tabDaily").addEventListener("click", () => switchTab("daily"));
+    document.getElementById("tabHistory").addEventListener("click", () => switchTab("history"));
+    document.getElementById("dismissBannerBtn").addEventListener("click", () => {
+      document.getElementById("statusBanner").classList.add("hidden");
+    });
+
+    document.querySelectorAll(".role-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeRole = btn.dataset.role;
+        renderRoleLayout();
+      });
+    });
+
+    document.getElementById("connectRoomBtn").addEventListener("click", () => {
+      const code = document.getElementById("roomCodeInput").value;
+      initFirebaseAndConnect(code);
+      showBanner(`Joined room ${state.roomCode}. Real-time updates active.`);
+    });
+
+    document.getElementById("copyRoomBtn").addEventListener("click", () => {
+      const code = state.roomCode;
+      const temp = document.createElement("textarea");
+      temp.value = code;
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand("copy");
+        showBanner(`Copied room code: ${code}`);
+      } catch (e) {
+        showBanner(`Room code: ${code}`);
+      }
+      document.body.removeChild(temp);
+    });
+
+    document.getElementById("previewDanceBtn").addEventListener("click", () => {
+      state.dancePreview = !state.dancePreview;
+      document.getElementById("previewDanceBtn").textContent = state.dancePreview ? "Stop Preview" : "Preview Dance";
+      renderCalendarAndWinner();
+    });
+
+    function shiftMonth(deltaMonths) {
+      const [y, m] = state.calendarMonth.split("-").map(Number);
+      const dt = new Date(y, m - 1 + deltaMonths, 1);
+      state.calendarMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      renderCalendarAndWinner();
+    }
+
+    document.getElementById("prevMonthBtn").addEventListener("click", () => shiftMonth(-1));
+    document.getElementById("nextMonthBtn").addEventListener("click", () => shiftMonth(1));
+
+    const datePicker = document.getElementById("datePicker");
+    datePicker.value = state.selectedDate;
+    datePicker.addEventListener("change", () => {
+      if (datePicker.value) {
+        state.selectedDate = datePicker.value;
+        state.calendarMonth = datePicker.value.slice(0, 7);
+        renderAll();
+      }
+    });
+
+    function shiftDate(deltaDays) {
+      const [y, m, d] = state.selectedDate.split("-").map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      state.selectedDate = iso;
+      state.calendarMonth = iso.slice(0, 7);
+      datePicker.value = iso;
+      renderAll();
+    }
+
+    document.getElementById("prevDayBtn").addEventListener("click", () => shiftDate(-1));
+    document.getElementById("nextDayBtn").addEventListener("click", () => shiftDate(1));
+    document.getElementById("todayBtn").addEventListener("click", () => {
+      state.selectedDate = todayISO();
+      state.calendarMonth = state.selectedDate.slice(0, 7);
+      datePicker.value = state.selectedDate;
+      renderAll();
+    });
+
+    document.querySelectorAll(".cat-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.category = btn.dataset.cat;
+        document.querySelectorAll(".cat-btn").forEach((b) => {
+          b.className = b.dataset.cat === state.category
+            ? "cat-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white"
+            : "cat-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50";
+        });
+        renderColumn("dad");
+        renderColumn("sam");
+      });
+    });
+
+    document.getElementById("onlyUnmetToggle").addEventListener("change", (e) => {
+      state.onlyUnmet = e.target.checked;
+      renderColumn("dad");
+      renderColumn("sam");
+    });
+
+    document.getElementById("resetDayBtn").addEventListener("click", async () => {
+      const fresh = emptyDayRecord(state.selectedDate);
+      await persistRecord(fresh);
+      renderAll();
+      showBanner(`Cleared values for ${state.selectedDate}.`);
+    });
+
+    const checkInMap = [
+      ["dadSleepInput", "dad", "sleep"],
+      ["dadWeightInput", "dad", "weight"],
+      ["dadActivityInput", "dad", "activity"],
+      ["samSleepInput", "sam", "sleep"],
+      ["samWeightInput", "sam", "weight"],
+      ["samActivityInput", "sam", "activity"]
+    ];
+    for (const [elId, person, field] of checkInMap) {
+      const el = document.getElementById(elId);
+      el.addEventListener("change", async () => {
+        const rec = getRecord(state.selectedDate);
+        rec[person][field] = el.value;
+        await persistRecord(rec);
+        renderCalendarAndWinner();
+        renderHistory();
+      });
+    }
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const dates = Object.keys(state.records).sort();
+      const rows = [
+        ["Date", "Dad_Sticker", "Dad_Met", "Dad_Total", "Dad_Sleep", "Dad_Weight_Lbs", "Dad_Activity", "Sam_Sticker", "Sam_Met", "Sam_Total", "Sam_Sleep", "Sam_Weight_Lbs", "Sam_Activity"]
+      ];
+      for (const d of dates) {
+        const rec = state.records[d];
+        const ds = computeStats("dad", rec);
+        const ss = computeStats("sam", rec);
+        const dq = evaluateQualification("dad", rec);
+        const sq = evaluateQualification("sam", rec);
+        rows.push([
+          d, dq.qualified ? "Sea Turtle" : "", ds.met, ds.total, rec.dad.sleep || "", rec.dad.weight || "", rec.dad.activity || "",
+          sq.qualified ? "Seal" : "", ss.met, ss.total, rec.sam.sleep || "", rec.sam.weight || "", rec.sam.activity || ""
+        ]);
+      }
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `unit-tracker-${state.roomCode}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Boot
+    initFirebaseAndConnect(state.roomCode);
+  </script>
+</body>
+</html>
